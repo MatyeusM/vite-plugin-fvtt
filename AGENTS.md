@@ -69,7 +69,9 @@
 - `foundry-v12`/`data-v12` (port 30012, node 20), `v13` (30013, node 22), `v14` (30014, node 24).
   v12 entry is `resources/app/main.js` (Electron layout), v13/v14 use `main.js`.
 - Start one via `mise run -C local start-v12|start-v13|start-v14`. v13/v14 boot `testv13`/`testv14`.
-- Each `data-v*/Data/systems/shadowrun5e` symlinks to `v*-system/dist`, so build the system first.
+- Each `data-v13`/`data-v14` `Data/systems/shadowrun5e` symlinks to `v*-system/dist`, so build the
+  system first. v12 has no tracked system/world/symlink (only the untracked local install and the
+  `mise` start task) and no e2e suite.
 - Single license key: **never run more than one instance at a time**.
 - `local/.gitignore` keeps out `foundry-v*`, `data-v*/Config` (holds the license key), runtime logs
   under `data-v*/Logs`, `Data/modules`, `Data/assets`, `node_modules`, `dist`. Never commit those.
