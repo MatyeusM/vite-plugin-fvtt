@@ -1,3 +1,10 @@
+overrides:
+  # engine.io-client (via socket.io-client) pins ws ~8.21.0, vulnerable to
+  # GHSA-37g9-w4hg-h9qr; patched ws releases are same-major compatible. Scoped to
+  # that range so unrelated future ws majors are not silently jumped. Remove once
+  # engine.io-client loosens its pin. (Repo-local only: published consumers resolve
+  # transitives fresh and are covered by upstream releases, not this override.)
+  'ws@~8.21.0': ^8.23.0
 allowBuilds:
   classic-level: false
   simple-git-hooks: true
