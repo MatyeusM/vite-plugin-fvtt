@@ -20,3 +20,14 @@ export const context: {
   config?: ResolvedConfig
   overwrite?: Set<OverwriteKind>
 } = {}
+
+/**
+ * Clear all singleton state. Used by tests for isolation; the plugin factory intentionally
+ * does not call this (see `src/index.ts`) so a restarting server never sees empty state.
+ */
+export function resetContext(): void {
+  context.env = undefined
+  context.manifest = undefined
+  context.config = undefined
+  context.overwrite = undefined
+}

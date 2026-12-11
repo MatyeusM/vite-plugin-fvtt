@@ -23,6 +23,13 @@ function getFirstMapValueOrWarn<T extends object>(
 export default async function validator(): Promise<void> {
   const manifest = context.manifest as FoundryVTTManifest
 
+  // 'en' is the reference language only when the manifest ships it; a manifest with
+  // languages but no English entry has nothing to compare against, not a broken build.
+  if (!manifest.languages.some(language => language.lang === 'en')) {
+    Logger.warn('Manifest has no "en" language, skipping i18n validation.')
+    return
+  }
+
   const baseLanguageData = await loadLanguage('en', true)
   const base = getFirstMapValueOrWarn(baseLanguageData, 'Base language "en"')
   if (!base) {
@@ -50,8 +57,10 @@ export default async function validator(): Promise<void> {
     const extra = Object.keys(currentFlattened).filter(key => !Object.hasOwn(baseFlattened, key))
 
     Logger.info(`Summary for language [${lang}]:`)
-    if (missing.length > 0) console.warn(`Missing keys: ${missing.length}`, missing.slice(0, 5))
-    if (extra.length > 0) console.warn(`Extra keys: ${extra.length}`, extra.slice(0, 5))
-    if (missing.length === 0 && extra.length === 0) console.log('\t✅ All keys match.')
+    if (missing.length > 0)
+      Logger.warn(`Missing keys (${missing.length}): ${missing.slice(0, 5).join(', ')}`)
+    if (extra.length > 0)
+      Logger.warn(`Extra keys (${extra.length}): ${extra.slice(0, 5).join(', ')}`)
+    if (missing.length === 0 && extra.length === 0) Logger.info('✅ All keys match.')
   }
 }

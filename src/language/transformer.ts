@@ -26,7 +26,7 @@ export function expandDotNotationKeys(
   for (const [key, value] of Object.entries(source)) {
     const parts = key.split('.')
     if (parts.includes('__proto__')) {
-      console.warn(`Warning: Skipping unsafe key "${key}" during transformation.`)
+      Logger.warn(`Skipping unsafe key "${key}" during transformation.`)
       continue
     }
     let current = target
@@ -40,7 +40,7 @@ export function expandDotNotationKeys(
     }
 
     if (Object.hasOwn(current, lastKey)) {
-      console.warn(`Warning: Overwriting key "${lastKey}" during transformation.`)
+      Logger.warn(`Overwriting key "${lastKey}" during transformation.`)
     }
 
     current[lastKey] = expandDotNotationKeys({}, value, depth + 1)

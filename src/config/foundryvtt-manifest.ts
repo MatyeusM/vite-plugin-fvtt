@@ -2,7 +2,7 @@ import path from 'node:path'
 
 import { UserConfig } from 'vite'
 
-import { context, FoundryVTTManifest } from '@/context'
+import { FoundryVTTManifest } from '@/context'
 import * as FsUtils from '@/utils/fs-utilities'
 import * as Logger from '@/utils/logger'
 
@@ -82,7 +82,7 @@ function validateManifest(rawData: unknown, foundPath: string): FoundryVTTManife
 export default async function loadManifest(
   config: UserConfig,
 ): Promise<FoundryVTTManifest | never> {
-  if (context?.manifest) return context.manifest
+  // Always re-read: a cached manifest goes stale across server restarts in one process.
   const publicDirectory = config.publicDir || 'public'
 
   const foundPath = await resolveManifestPath(publicDirectory)

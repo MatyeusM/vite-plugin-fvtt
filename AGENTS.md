@@ -36,10 +36,19 @@
 - `server/` — dev-only middleware: `http-middleware.ts` (CSS blocking, language serving),
   `socket-proxy.ts` (template interception over socket.io), `trackers/` (HMR events).
 - `language/` — complete files in `public/` copied as-is, else partials merged from the source dir
-  with dot-notation expansion. `packs/` compiles via `foundryvtt-cli`.
-- `context.ts` is a process-wide singleton (`env`/`manifest`/`config` are only set once Vite hooks
-  run — `undefined` before that). Tracker instances are module-level singletons: do not refactor
-  their lifecycle until the local Foundry instances (below) are running live tests.
+  with dot-notation expansion. `packs/` compiles via `foundryvtt-cli`. `bundle.ts` emits the
+  manifest and language assets and syncs hot-reload flags; `utils/` holds path/fs/logger helpers.
+- `context.ts` is a process-wide singleton. The plugin factory replaces `env`/`overwrite` with
+  single assignments after loading and deliberately does not clear `manifest`/`config` (during a
+  Vite restart the old server still serves until the new one's hooks replace both); the `config`
+  hook re-reads the manifest on every call and `configResolved` replaces `config`. The
+  `utils/path-utilities` cache is keyed to the resolved-config identity, so a new server/build in
+  the same process recomputes derived paths. Tracker instances are module-level singletons;
+  `initialize` rebinds them to the newest dev server and detaches from the old watcher (never
+  dispose on HTTP `close`: Vite closes the old server after creating the new one, so that would
+  detach the fresh binding). Tracker/path/manifest/factory behavior is pinned by
+  `tests/lifecycle.test.ts`, live-server behavior by the e2e suites. Simultaneous instances in one
+  process are still not supported; sequential servers/builds (incl. restarts) are.
 
 ## Tests (`tests/`, setup in `tests/setup.ts` registers custom matchers)
 

@@ -22,6 +22,10 @@ export default async function foundryVTTPlugin({
   buildPacks = true,
   overwrite = [],
 }: { buildPacks?: boolean; overwrite?: OverwriteKind | OverwriteKind[] } = {}): Promise<Plugin> {
+  // Replace env/overwrite atomically (single assignments, after loading). Manifest and
+  // config are deliberately NOT cleared here: during a Vite restart the old server is
+  // still serving while the new one resolves, and its hooks replace both values when
+  // ready — clearing them eagerly would break in-flight requests on the old server.
   context.env = await loadEnvironment()
   context.overwrite = normalizeOverwrite(overwrite)
   return createPluginInstance(buildPacks)
@@ -56,10 +60,10 @@ function createPluginInstance(buildPacks: boolean): Plugin {
       if (buildPacks) await compileManifestPacks()
     }
 
-    closeBundle() {
+    async closeBundle() {
       const languages = context.manifest?.languages ?? []
       if (languages.length > 0 && context.config?.command === 'build') {
-        validateI18nBuild()
+        await validateI18nBuild()
       }
     }
 

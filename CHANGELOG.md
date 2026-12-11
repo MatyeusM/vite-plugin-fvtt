@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Updated `socket.io`'s transitive `engine.io` and `ws` dependencies to patched releases
+  (`engine.io` 6.6.13, `ws` 8.23.2, closing GHSA-c8pq-854x-25q2, GHSA-v775-f652-7rv6, and
+  GHSA-37g9-w4hg-h9qr); `ws` is pinned via a pnpm override because `engine.io-client` still
+  constrains it to the vulnerable range.
+- Plugin state is now replaced safely when a new dev server or build starts in the same process
+  (Vite restart included): the manifest is re-read on every config resolution instead of serving the
+  first server's copy forever, derived paths are recomputed for the new resolved config,
+  `env`/`overwrite` are replaced without clearing the still-serving server's manifest/config, and
+  the template/language trackers rebind to the newest dev server's watcher (detaching from the old
+  one) instead of sending hot-reload events to the first server forever. Post-build i18n validation
+  is now awaited, and is skipped with a warning for manifests that ship no English language.
+
 ## [0.3.3] - 2026-10-16
 
 ### Added

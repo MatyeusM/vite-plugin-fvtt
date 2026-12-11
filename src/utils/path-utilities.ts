@@ -17,25 +17,31 @@ const cache: {
 } = {}
 
 function getConfig(): ResolvedConfig {
-  if (!cache.config) {
-    const config = context.config
-    if (!config) Logger.fail('Path utils can only be called after vite has resolved the config')
-    cache.config = config as ResolvedConfig
+  const config = context.config
+  if (!config) Logger.fail('Path utils can only be called after vite has resolved the config')
+  if (cache.config !== config) {
+    // A new Vite server/build resolved a different config: drop every derived path.
+    cache.config = config
+    cache.decodedBase = undefined
+    cache.publicDirectory = undefined
+    cache.outDirectory = undefined
+    cache.root = undefined
+    cache.sourceDirectory = undefined
   }
-  return cache.config
+  return config
 }
 
 export function getDecodedBase(): string {
+  const config = getConfig()
   if (!cache.decodedBase) {
-    const config = getConfig()
     cache.decodedBase = path.posix.normalize(decodeURI(config.base))
   }
   return cache.decodedBase
 }
 
 export function getSourceDirectory(): string {
+  const config = getConfig()
   if (!cache.sourceDirectory) {
-    const config = getConfig()
     const lib = config.build?.lib as LibraryOptions | undefined
     const entry = lib?.entry?.toString() ?? ''
     const normalizedEntry = path.normalize(entry)
@@ -50,24 +56,24 @@ export function getSourceDirectory(): string {
 }
 
 export function getPublicDirectory(): string {
+  const config = getConfig()
   if (!cache.publicDirectory) {
-    const config = getConfig()
     cache.publicDirectory = path.resolve(config.publicDir)
   }
   return cache.publicDirectory
 }
 
 export function getOutDirectory(): string {
+  const config = getConfig()
   if (!cache.outDirectory) {
-    const config = getConfig()
     cache.outDirectory = path.resolve(config.build.outDir)
   }
   return cache.outDirectory
 }
 
 export function getRoot(): string {
+  const config = getConfig()
   if (!cache.root) {
-    const config = getConfig()
     cache.root = path.resolve(config.root)
   }
   return cache.root
