@@ -91,8 +91,10 @@
   `fileParallelism: false`.
 - `FVTT_E2E_VERSION=v13`/`v14` forces one version; the other skips.
 - `foundry-v<version>.test.ts` holds only what differs per version - login widget, sheet template,
-  i18n key. Everything shared lives in `support.ts` (precheck + suite), `session.ts` (the driver)
-  and `proc.ts` (process/polling). Add new per-version differences to the version's own file.
+  i18n key. Everything shared lives in `support.ts` (precheck + suite), `session.ts` (the driver),
+  `proc.ts` (process/polling/git restore), `watch.ts` (watch phase, `VersionSpec`, dist-flag
+  seeding), `language.ts` (dotted-key helpers) and `constants.ts` (`local/` paths). Add new
+  per-version differences to the version's own file.
 - Each suite drives real Foundry through the dev server: log in, render a sheet, assert hbs HMR,
   then overwrite one locale key with `hmr`, assert the sheet shows it, and roll the file back. It
   then starts `vite build --watch`, asserting a sentinel file in `dist/` survives the rebuilds, a

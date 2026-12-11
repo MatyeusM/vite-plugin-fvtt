@@ -87,7 +87,7 @@ afterEach(async () => {
   testContext.upstream = undefined
   testContext.upstreamSocket = undefined
   testContext.browser = undefined
-  await fs.rm(TEMPORARY_TEST_DIRECTORY, { recursive: true })
+  await fs.rm(TEMPORARY_TEST_DIRECTORY, { recursive: true, force: true })
   vi.restoreAllMocks()
 }, 60_000)
 

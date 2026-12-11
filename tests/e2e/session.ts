@@ -8,6 +8,7 @@ import fs from 'node:fs/promises'
 
 import { chromium, type Browser, type ConsoleMessage, type Page } from 'playwright'
 
+import { LANGUAGE_FILE, LOCAL_DIR } from './constants'
 import { languageValue, languageWith } from './language'
 import {
   isUp,
@@ -19,7 +20,6 @@ import {
   stopFoundry,
   waitUntil,
 } from './proc'
-import { LANGUAGE_FILE, LOCAL_DIR } from './support'
 import { WatchPhase, type VersionSpec } from './watch'
 
 /** Foundry refuses to run below 1366x768. */

@@ -10,7 +10,7 @@ import { generateTemporaryDirectory } from './test-utilities'
 const TEMPORARY_TEST_DIRECTORY = generateTemporaryDirectory()
 
 afterEach(async () => {
-  await fs.rm(TEMPORARY_TEST_DIRECTORY, { recursive: true })
+  await fs.rm(TEMPORARY_TEST_DIRECTORY, { recursive: true, force: true })
 })
 
 describe('Self-build Test', () => {

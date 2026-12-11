@@ -28,7 +28,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   if (testContext.server) await stopTestServer(testContext.server)
-  await fs.rm(TEMPORARY_TEST_DIRECTORY, { recursive: true })
+  await fs.rm(TEMPORARY_TEST_DIRECTORY, { recursive: true, force: true })
   vi.restoreAllMocks()
 })
 

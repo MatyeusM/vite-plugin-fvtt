@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 
 import { describe, expect, it } from 'vitest'
 
-import { restoreWorldData, stopFoundry, type GitRunner } from './e2e/proc'
+import { restoreSystemSources, restoreWorldData, stopFoundry, type GitRunner } from './e2e/proc'
 
 type GitCall = { args: Array<string>; cwd: string }
 
@@ -28,6 +28,19 @@ describe('restoreWorldData', () => {
   })
 })
 
+describe('restoreSystemSources', () => {
+  it('restores then cleans the version system dir', { timeout: 60_000 }, async () => {
+    const git = makeGitStub()
+
+    await restoreSystemSources('v13', '/repo', git.run)
+
+    expect(git.calls).toEqual([
+      { args: ['restore', 'local/v13-system'], cwd: '/repo' },
+      { args: ['clean', '-fdq', 'local/v13-system'], cwd: '/repo' },
+    ])
+  })
+})
+
 describe('stopFoundry', () => {
   it('without a child resolves without touching git', { timeout: 60_000 }, async () => {
     const git = makeGitStub()
@@ -46,7 +59,12 @@ describe('stopFoundry', () => {
     await stopFoundry(child, 'v13', '/repo', git.run)
 
     expect(child.signalCode).toBe('SIGTERM')
-    expect(git.calls.length).toBe(2)
+    expect(git.calls).toEqual([
+      { args: ['restore', 'local/data-v13/Data/worlds'], cwd: '/repo' },
+      { args: ['clean', '-fdq', 'local/data-v13/Data/worlds'], cwd: '/repo' },
+      { args: ['restore', 'local/v13-system'], cwd: '/repo' },
+      { args: ['clean', '-fdq', 'local/v13-system'], cwd: '/repo' },
+    ])
   })
 
   it('restores without killing an already-exited instance', { timeout: 60_000 }, async () => {
@@ -58,6 +76,6 @@ describe('stopFoundry', () => {
 
     await stopFoundry(child, 'v13', '/repo', git.run)
 
-    expect(git.calls.length).toBe(2)
+    expect(git.calls.length).toBe(4)
   })
 })

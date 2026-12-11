@@ -13,19 +13,15 @@
  */
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { LANGUAGE_FILE, LOCAL_DIR } from './constants'
 import { FoundrySession } from './session'
 import type { VersionSpec } from './watch'
 
 const execFileAsync = promisify(execFile)
-
-export const LOCAL_DIR = fileURLToPath(new URL('../../local/', import.meta.url))
-/** Both systems ship one merged English file under public/, so a single path covers them. */
-export const LANGUAGE_FILE = 'public/locale/en/config.json'
 
 async function hasMise(): Promise<boolean> {
   try {

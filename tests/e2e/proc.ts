@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-import { LOCAL_DIR } from './support'
+import { LOCAL_DIR } from './constants'
 
 const execFileAsync = promisify(execFile)
 /** The parent repo tracks `local/`, so git commands run from its root, not from `local/`. */
@@ -83,9 +83,26 @@ export async function restoreWorldData(
 }
 
 /**
- * Stop an instance this suite started and restore the seed it rewrote. Waits for the process to
- * exit first: restoring LevelDB files Foundry still holds open would corrupt them. Skips the
- * restore when the process refuses to die within 30s — a dirty tree beats a corrupt one.
+ * The suites overwrite template/language sources inside the frozen system copy in place and roll
+ * back from memory in `FoundrySession.stop()`; a hard kill (or a throw before that rollback) leaves
+ * them dirty. Restoring the tracked sources from git covers those paths. Scoped to the system dir
+ * and safe for `dist/`: ignored files are untouched by `clean -fdq`.
+ */
+export async function restoreSystemSources(
+  id: string,
+  root: string = repoRoot,
+  git: GitRunner = execGit,
+): Promise<void> {
+  const system = `local/${id}-system`
+  await git(['restore', system], { cwd: root })
+  await git(['clean', '-fdq', system], { cwd: root })
+}
+
+/**
+ * Stop an instance this suite started and restore the seed it rewrote plus the system sources the
+ * suite overwrote. Waits for the process to exit first: restoring LevelDB files Foundry still
+ * holds open would corrupt them. Skips the restore when the process refuses to die within 30s —
+ * a dirty tree beats a corrupt one.
  */
 export async function stopFoundry(
   child: ChildProcess | undefined,
@@ -105,6 +122,7 @@ export async function stopFoundry(
     if (!exited) return
   }
   await restoreWorldData(id, root, git)
+  await restoreSystemSources(id, root, git)
 }
 
 export function startDevServer(systemDir: string): Promise<ChildProcess> {
@@ -117,9 +135,14 @@ export function startDevServer(systemDir: string): Promise<ChildProcess> {
     const onData = (chunk: Buffer): void => {
       const text = String(chunk)
       process.stderr.write(text)
-      if (!/ready in|error/iu.test(text)) return
-      clearTimeout(timer)
-      resolve()
+      if (/ready in/iu.test(text)) {
+        clearTimeout(timer)
+        resolve()
+      } else if (/error/iu.test(text)) {
+        // A startup error must fail here, not resolve as "ready" and fail obscurely later.
+        clearTimeout(timer)
+        reject(new Error(`dev server failed to start:\n${text}`))
+      }
     }
     child.stdout?.on('data', onData)
     child.stderr?.on('data', onData)
@@ -135,9 +158,19 @@ export function startWatch(systemDir: string): Promise<ChildProcess> {
     const onData = (chunk: Buffer): void => {
       const text = String(chunk)
       process.stderr.write(text)
-      if (!/built in|error/iu.test(text)) return
-      clearTimeout(timer)
-      resolve()
+      if (/built in/iu.test(text)) {
+        clearTimeout(timer)
+        resolve()
+      } else if (/Database failed to open|LOCK:/u.test(text)) {
+        // Pack LevelDB lock failures are tolerated as ready: Foundry holds the locks while
+        // serving dist, so watch rebuilds can fail at pack compilation after emitting
+        // everything else — downstream assertions check the emitted outputs themselves.
+        clearTimeout(timer)
+        resolve()
+      } else if (/error|failed/iu.test(text)) {
+        clearTimeout(timer)
+        reject(new Error(`watch build failed to start:\n${text}`))
+      }
     }
     child.stdout?.on('data', onData)
     child.stderr?.on('data', onData)

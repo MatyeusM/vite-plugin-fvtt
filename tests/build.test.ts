@@ -20,7 +20,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await fs.rm(TEMPORARY_TEST_DIRECTORY, { recursive: true })
+  await fs.rm(TEMPORARY_TEST_DIRECTORY, { recursive: true, force: true })
   vi.restoreAllMocks()
 })
 
