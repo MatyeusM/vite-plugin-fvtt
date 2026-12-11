@@ -25,6 +25,14 @@ import { WatchPhase, type VersionSpec } from './watch'
 /** Foundry refuses to run below 1366x768. */
 const VIEWPORT = { width: 1600, height: 1000 }
 
+/** The slice of Foundry's browser-global `game` these tests read (inside page.evaluate). */
+type FoundrySheet = { rendered?: boolean; render: (force?: boolean) => Promise<unknown> }
+interface FoundryGameGlobal {
+  ready?: boolean
+  actors?: { contents: Array<{ name: string; sheet: FoundrySheet }> }
+}
+type GameGlobal = typeof globalThis & { game?: FoundryGameGlobal }
+
 export class FoundrySession {
   readonly devUrl: string
   readonly foundryUrl: string
@@ -37,8 +45,8 @@ export class FoundrySession {
 
   #foundry: ChildProcess | undefined
   #devServer: ChildProcess | undefined
-  #browser: Browser
-  #page: Page
+  #browser!: Browser
+  #page!: Page
   #originalTemplate = ''
   #originalLanguage = ''
   /** The committed value of the one key the sheet renders, so rollback can assert against it. */
@@ -122,9 +130,11 @@ export class FoundrySession {
 
   async #joined(): Promise<boolean> {
     try {
-      await this.#page.waitForFunction(() => Boolean(globalThis.game?.ready), undefined, {
-        timeout: 20_000,
-      })
+      await this.#page.waitForFunction(
+        () => Boolean((globalThis as GameGlobal).game?.ready),
+        undefined,
+        { timeout: 20_000 },
+      )
       return true
     } catch {
       return false
@@ -141,7 +151,8 @@ export class FoundrySession {
     await this.#waitForGame()
 
     const actorName = await this.#page.evaluate(async () => {
-      const actor = game.actors?.contents[0]
+      const game = (globalThis as GameGlobal).game
+      const actor = game?.actors?.contents[0]
       if (!actor) throw new Error('World has no actors to test with')
       await actor.sheet.render(true)
       return actor.name
@@ -150,7 +161,7 @@ export class FoundrySession {
     // Ask the application itself rather than the DOM: v13 is AppV1 (.window-app) and v14 AppV2
     // (.application), so the class names differ.
     await this.#page.waitForFunction(
-      () => Boolean(globalThis.game?.actors?.contents[0]?.sheet?.rendered),
+      () => Boolean((globalThis as GameGlobal).game?.actors?.contents[0]?.sheet?.rendered),
       undefined,
       { timeout: 60_000 },
     )
@@ -164,8 +175,8 @@ export class FoundrySession {
 
   /** The src of the system entry script, which must point at the dev server, not at Foundry. */
   async entryScriptSrc(): Promise<string> {
-    const src = await this.#page.evaluate(() =>
-      document.querySelector('script[src$="bundle.js"]')?.src?.toString(),
+    const src = await this.#page.evaluate(
+      () => document.querySelector<HTMLScriptElement>('script[src$="bundle.js"]')?.src,
     )
     return src ?? ''
   }
@@ -249,9 +260,11 @@ export class FoundrySession {
   }
 
   async #waitForGame(): Promise<void> {
-    await this.#page.waitForFunction(() => Boolean(globalThis.game?.ready), undefined, {
-      timeout: 120_000,
-    })
+    await this.#page.waitForFunction(
+      () => Boolean((globalThis as GameGlobal).game?.ready),
+      undefined,
+      { timeout: 120_000 },
+    )
   }
 
   /** A page reload would reset the title, so its survival proves the update came over the socket. */

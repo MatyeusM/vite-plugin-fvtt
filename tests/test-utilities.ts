@@ -96,7 +96,10 @@ interface CustomMatchers<R = unknown> {
 }
 
 declare module 'vitest' {
-  interface Assertion<T> extends CustomMatchers<T> {
+  interface Assertion<
+    R extends void | Promise<void> = void,
+    T = unknown,
+  > extends CustomMatchers<R> {
     __brand?: unknown
   }
   interface AsymmetricMatchersContaining extends CustomMatchers {
@@ -155,7 +158,7 @@ async function toHaveCoreFiles(received: string, manifest: Manifest, isSystem: b
 
 async function validateLanguageFile(
   testDirectory: string,
-  language: Manifest['languages'][number],
+  language: { path: string; lang: string },
   referenceJSON: Record<string, unknown>,
 ): Promise<string | undefined> {
   const languageFilePath = language.path

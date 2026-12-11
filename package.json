@@ -33,7 +33,7 @@
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
-    "typecheck": "tsc",
+    "typecheck": "tsc && tsc -p tsconfig.tests.json",
     "test": "vitest run",
     "preinstall": "npx only-allow pnpm",
     "postinstall": "simple-git-hooks"

@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["tests", "src/types"],
+  "compilerOptions": {
+    "declaration": false,
+    "isolatedDeclarations": false,
+    "rootDir": ".",
+    "sourceMap": false
+  }
+}

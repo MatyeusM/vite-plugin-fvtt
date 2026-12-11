@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { build, defineConfig, type Plugin } from 'vite'
+import { build, defineConfig, type PluginOption } from 'vite'
 import { vi, describe, expect, it, beforeEach, afterEach } from 'vitest'
 
 import foundryVTT from '../src/index'
@@ -26,7 +26,7 @@ const MULTI_SOURCES = {
 
 async function buildWith(
   files: Record<string, string>,
-  plugins: Plugin[],
+  plugins: PluginOption[],
   buildOptions: Record<string, unknown> = {},
 ): Promise<void> {
   await createTestFiles(TEMPORARY_TEST_DIRECTORY, files)
