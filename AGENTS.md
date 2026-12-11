@@ -56,7 +56,11 @@
   Dev-server fetch helper hardcodes port `30001` (mirrors `foundryPort + 1`).
 - Additions come test-first: write a failing test comprehensively covering the new behavior, then
   implement. (This applies to additions, not to changes of existing behavior.)
-- `pnpm run test` must stay green; CI runs Node 22/24/26.
+- `pnpm run test` must stay green; CI runs the test suite on Node 22/24/26 plus a Vite 7 peer-range
+  leg (Node 22, `vite@^7`), with static checks on Node 26, a `build` job verifying the `dist`
+  entries, and an `audit` job running `pnpm audit`. The publish workflow re-runs
+  lint/fmt/typecheck/test/audit and verifies tag, `package.json` version, and first CHANGELOG
+  section agree before publishing.
 
 ## Local Foundry instances (`local/`, tracked by this repo)
 

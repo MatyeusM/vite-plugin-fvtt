@@ -29,8 +29,30 @@ jobs:
       - name: Install deps
         run: pnpm install --frozen-lockfile
 
+      - name: Lint, format-check, typecheck, and test
+        run: |
+          pnpm run lint
+          pnpm run fmt:check
+          pnpm run typecheck
+          pnpm run test
+          pnpm audit
+
       - name: Build package
         run: pnpm run build
+
+      - name: Verify tag, package version, and changelog agree
+        run: |
+          pkg_version="$(jq -r .version package.json)"
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [ "$tag_version" != "$pkg_version" ]; then
+            echo "tag $GITHUB_REF_NAME does not match package.json version $pkg_version" >&2
+            exit 1
+          fi
+          first_section="$(awk '/^## \[/ && tolower($2) != "[unreleased]" { gsub(/[\[\]]/, "", $2); print $2; exit }' CHANGELOG.md)"
+          if [ "$first_section" != "$pkg_version" ]; then
+            echo "first CHANGELOG release section is $first_section, expected $pkg_version" >&2
+            exit 1
+          fi
 
       # Fail before publishing an immutable npm version when the changelog lacks a release section.
       - name: Generate release notes
