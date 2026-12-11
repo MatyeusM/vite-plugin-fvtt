@@ -101,13 +101,13 @@
 - Cleanup upstream connection on socket disconnect: Prevents resource leak by closing the upstream
   connection when the socket disconnects.
 
-## [0.2.12]
+## [0.2.12] - 2026-07-06
 
 ### Changed
 
 - Switch to oxc for minification when using Vite 8+, falling back to esbuild for older versions.
 
-## [0.2.11]
+## [0.2.11] - 2026-01-16
 
 ### Changed
 
@@ -127,6 +127,18 @@
 - i18n validator should only, ever, run during build commands.
 - fixed `package.json` pointing to the wrong files. Thank you
   [Daedalus11069](https://github.com/Daedalus11069).
+
+## [0.2.8] - 2025-11-15
+
+### Fixed
+
+- GitHub Release creation in the publish workflow.
+
+## [0.2.7] - 2025-11-07
+
+### Added
+
+- Publishing a release now also creates a GitHub Release.
 
 ## [0.2.6] - 2025-10-01
 
@@ -238,7 +250,9 @@
 [0.2.12]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.2.11...v0.2.12
 [0.2.11]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.2.10...v0.2.11
 [0.2.10]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.2.9...v0.2.10
-[0.2.9]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.2.6...v0.2.9
+[0.2.9]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.2.8...v0.2.9
+[0.2.8]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.2.7...v0.2.8
+[0.2.7]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.2.3...v0.2.4
