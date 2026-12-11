@@ -15,6 +15,10 @@
   the template/language trackers rebind to the newest dev server's watcher (detaching from the old
   one) instead of sending hot-reload events to the first server forever. Post-build i18n validation
   is now awaited, and is skipped with a warning for manifests that ship no English language.
+- Malformed JSON in a manifest or language file now fails with a parse error naming the file,
+  instead of being silently treated as missing. Dev-server CSS blocking and language serving now
+  match request paths with query strings, and template interception only serves `.hbs` templates
+  (all other paths forward to Foundry untouched).
 
 ## [0.3.3] - 2026-10-16
 

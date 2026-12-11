@@ -8,6 +8,12 @@ import { transform } from '@/language/transformer'
 import * as Logger from '@/utils/logger'
 import * as PathUtils from '@/utils/path-utilities'
 
+/** Request pathname with any query/fragment removed, normalized for path comparisons. */
+function normalizedRequestPath(requestUrl: string): string {
+  const pathname = requestUrl.split(/[?#]/u)[0] ?? ''
+  return path.posix.normalize(pathname)
+}
+
 function shouldBlockCss(requestUrl: string): boolean {
   const config = context.config as ResolvedConfig
   const cssEntryName = (config.build.lib as LibraryOptions).cssFileName
@@ -15,7 +21,7 @@ function shouldBlockCss(requestUrl: string): boolean {
   const cssFileName = context.manifest?.styles[0] ?? 'styles/bundle.css'
   const cssFile = cssFileName ? PathUtils.localToFoundryVTTUrl(cssFileName) : undefined
 
-  const normalizedPath = path.posix.normalize(requestUrl)
+  const normalizedPath = normalizedRequestPath(requestUrl)
   return normalizedPath === cssEntry || normalizedPath === cssFile
 }
 
@@ -55,7 +61,7 @@ export default function httpMiddlewareHook(server: ViteDevServer): void {
       return
     }
 
-    const normalizedUrl = path.posix.normalize(requestUrl)
+    const normalizedUrl = normalizedRequestPath(requestUrl)
     const languages = (context.manifest as FoundryVTTManifest).languages.filter(
       lang => PathUtils.localToFoundryVTTUrl(lang.path) === normalizedUrl,
     )

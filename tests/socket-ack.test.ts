@@ -143,3 +143,43 @@ describe('socket proxy with ack', () => {
     expect(response).toEqual({ echo: { ping: 1 } })
   })
 })
+
+describe('socket proxy template interception', () => {
+  it('serves a local template instead of forwarding', { timeout: 60_000 }, async () => {
+    const templateDirectory = path.join(TEMPORARY_TEST_DIRECTORY, 'public/templates')
+    await fs.mkdir(templateDirectory, { recursive: true })
+    await fs.writeFile(path.join(templateDirectory, 'probe.hbs'), '<p>probe</p>')
+
+    const response = await new Promise<unknown>(resolve => {
+      testContext.browser?.emit(
+        'template',
+        'systems/test-id/templates/probe.hbs',
+        (value: unknown) => {
+          resolve(value)
+        },
+      )
+    })
+    expect(response).toEqual({ html: '<p>probe</p>', success: true })
+  })
+
+  it(
+    'forwards non-template paths upstream instead of serving local files',
+    { timeout: 60_000 },
+    async () => {
+      testContext.upstreamSocket?.on(
+        'template',
+        (requestedPath: unknown, acknowledge: (value: unknown) => void) => {
+          acknowledge({ forwarded: requestedPath })
+        },
+      )
+
+      const requested = 'systems/test-id/.env.foundryvtt'
+      const response = await new Promise<unknown>(resolve => {
+        testContext.browser?.emit('template', requested, (value: unknown) => {
+          resolve(value)
+        })
+      })
+      expect(response).toEqual({ forwarded: requested })
+    },
+  )
+})

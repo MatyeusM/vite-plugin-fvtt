@@ -40,6 +40,9 @@ async function tryServeLocalTemplate(
   requestPath: string,
   acknowledge?: Acknowledge,
 ): Promise<boolean> {
+  // Only Handlebars templates are intercepted; any other path forwards upstream untouched.
+  if (!requestPath.endsWith('.hbs')) return false
+
   const localPath = await PathUtilities.foundryVTTUrlToLocal(requestPath)
   if (!localPath) return false
 

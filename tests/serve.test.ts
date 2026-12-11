@@ -96,5 +96,15 @@ describe('Vite Plugin Dev Server - System Manifest', () => {
     expect(isOnlyCssComments(response.text)).toBe(true)
   })
 
+  it('Should still block the CSS entry and serve languages when the URL has a query string', async () => {
+    const cssResponse = await fetchFromDevelopmentServer(`${baseUrl}/${MANIFEST.styles[0]}?v=1`)
+    expect(cssResponse.status).toBe(200)
+    expect(cssResponse.text).toContain('The cake is in another castle.')
+
+    const languageResponse = await fetchFromDevelopmentServer(`${baseUrl}/i18n/en.json?x=1`)
+    expect(languageResponse.status).toBe(200)
+    expect(JSON.parse(languageResponse.text)).toEqual({ hello: 'Hello', world: 'World!' })
+  })
+
   registerLanguageServingTests(baseUrl)
 })

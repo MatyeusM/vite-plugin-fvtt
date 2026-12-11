@@ -22,11 +22,24 @@ export function readFile(filePath: string, encoding: BufferEncoding = 'utf8'): P
   return fs.readFile(filePath, { encoding })
 }
 
+/**
+ * Read and parse JSON. A missing file resolves to `undefined` (callers probe candidate
+ * paths), but invalid JSON throws: silently degrading there hid malformed manifests and
+ * language files behind downstream "not found" behavior.
+ */
 export async function readJson<T = unknown>(filePath: string): Promise<T | undefined> {
+  let content: string
   try {
-    const content = await readFile(filePath)
+    content = await readFile(filePath)
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined
+    throw error
+  }
+
+  try {
     return JSON.parse(content) as T
-  } catch {
-    return undefined
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new Error(`Failed to parse JSON in ${filePath}: ${detail}`, { cause: error })
   }
 }
