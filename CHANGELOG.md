@@ -7,7 +7,9 @@
 - Updated `socket.io`'s transitive `engine.io` and `ws` dependencies to patched releases
   (`engine.io` 6.6.13, `ws` 8.23.2, closing GHSA-c8pq-854x-25q2, GHSA-v775-f652-7rv6, and
   GHSA-37g9-w4hg-h9qr); `ws` is pinned via a pnpm override because `engine.io-client` still
-  constrains it to the vulnerable range.
+  constrains it to the vulnerable range. `engine.io` is also declared as a direct dependency so
+  existing installs with pre-patch lockfiles resolve the patched release (and its patched `ws`) when
+  updating the plugin; both workarounds go away once `engine.io-client` loosens its pin.
 - Plugin state is now replaced safely when a new dev server or build starts in the same process
   (Vite restart included): the manifest is re-read on every config resolution instead of serving the
   first server's copy forever, derived paths are recomputed for the new resolved config,

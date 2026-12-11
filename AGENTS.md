@@ -24,7 +24,11 @@
 ## Dependencies
 
 - Add nothing new without asking. Allowed: what Vite depends on, what `@foundryvtt/foundryvtt-cli`
-  depends on, and what implements Foundry behavior (e.g. `socket.io`).
+  depends on, and what implements Foundry behavior (e.g. `socket.io`). Temporary exception:
+  `engine.io` is also a direct dependency (patched 6.6.13 floor) so existing consumer lockfiles
+  resolve patched `engine.io`/`ws` on update — a published package's overrides don't apply to
+  consumers, and `engine.io-client` still pins vulnerable `ws ~8.21.0` (covered in this repo by the
+  scoped `ws` override in `pnpm-workspace.yaml`). Remove both once upstream loosens that pin.
 - Peer range is `vite ^7.0.0 || ^8.0.0`; minification is version-dependent (oxc on 8+, esbuild
   fallback) in `src/config/vite-options.ts`.
 
