@@ -1,5 +1,4 @@
 import { Server as SocketServer, type Socket as ServerSocket } from 'socket.io'
-import { io as ClientIO, type Socket as ClientSocket } from 'socket.io-client'
 import { HttpServer, ViteDevServer } from 'vite'
 
 import { context, ENVOptions } from '@/context'
@@ -8,29 +7,26 @@ import * as FsUtilities from '@/utils/fs-utilities'
 import * as Logger from '@/utils/logger'
 import * as PathUtilities from '@/utils/path-utilities'
 
+import { UpstreamSocket } from './upstream-socket'
+
 type Acknowledge = (...response: unknown[]) => void
 
-function createUpstream(upstreamUrl: string, socket: ServerSocket): ClientSocket {
+function createUpstream(upstreamUrl: string, socket: ServerSocket): UpstreamSocket {
   // Foundry VTT 14.366+ authenticates via the session cookie instead of the query param.
   const headers: Record<string, string> = {}
   for (const [name, value] of Object.entries(socket.handshake.headers)) {
     if (typeof value === 'string') headers[name] = value
   }
 
-  const upstream = ClientIO(upstreamUrl, {
-    transports: ['websocket'],
-    upgrade: false,
-    query: socket.handshake.query,
-    extraHeaders: headers,
-  })
+  const upstream = new UpstreamSocket(upstreamUrl, { query: socket.handshake.query, headers })
 
   let warnedAboutUnreachable = false
-  upstream.on('connect_error', error => {
+  upstream.onConnectError(error => {
     if (warnedAboutUnreachable) return
     warnedAboutUnreachable = true
     Logger.warn(`Cannot reach Foundry VTT at ${upstreamUrl} — is it running? (${error.message})`)
   })
-  upstream.on('connect', () => {
+  upstream.onConnect(() => {
     warnedAboutUnreachable = false
   })
   return upstream

@@ -144,6 +144,41 @@ describe('socket proxy with ack', () => {
   })
 })
 
+describe('socket proxy binary forwarding', () => {
+  it('forwards binary payloads from the browser to Foundry', { timeout: 60_000 }, async () => {
+    let received: unknown
+    testContext.upstreamSocket?.on(
+      'upload',
+      (payload: unknown, acknowledge: (value: unknown) => void) => {
+        received = payload
+        acknowledge({ received: true })
+      },
+    )
+
+    const response = await new Promise<unknown>(resolve => {
+      testContext.browser?.emit('upload', Buffer.from('hello-binary'), (value: unknown) => {
+        resolve(value)
+      })
+    })
+    expect(response).toEqual({ received: true })
+    expect(Buffer.isBuffer(received)).toBe(true)
+    expect((received as Buffer).toString()).toBe('hello-binary')
+  })
+
+  it('forwards binary payloads from Foundry to the browser', { timeout: 60_000 }, async () => {
+    const received = new Promise<unknown>(resolve => {
+      testContext.browser?.on('download', (payload: unknown) => {
+        resolve(payload)
+      })
+    })
+    testContext.upstreamSocket?.emit('download', Buffer.from('from-upstream'))
+
+    const payload = await received
+    expect(Buffer.isBuffer(payload)).toBe(true)
+    expect((payload as Buffer).toString()).toBe('from-upstream')
+  })
+})
+
 describe('socket proxy template interception', () => {
   it('serves a local template instead of forwarding', { timeout: 60_000 }, async () => {
     const templateDirectory = path.join(TEMPORARY_TEST_DIRECTORY, 'public/templates')
