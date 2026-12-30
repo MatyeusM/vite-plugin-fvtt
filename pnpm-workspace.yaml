@@ -1,8 +1,3 @@
-overrides:
-  # Only the devDependency socket.io-client (test browser in tests/socket-ack.test.ts) still
-  # pulls vulnerable ws ~8.21.0 via engine.io-client. The shipped plugin no longer depends on
-  # it (see src/server/upstream-socket.ts), so this override is dev-tree only. Remove together.
-  'ws@~8.21.0': ^8.23.0
 allowBuilds:
   classic-level: false
   simple-git-hooks: true

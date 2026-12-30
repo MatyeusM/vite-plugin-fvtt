@@ -5,8 +5,11 @@ import { LibraryOptions, ResolvedConfig, ViteDevServer } from 'vite'
 import { context, FoundryVTTManifest } from '@/context'
 import loadLanguage from '@/language/loader'
 import { transform } from '@/language/transformer'
+import { readFile } from '@/utils/fs-utilities'
 import * as Logger from '@/utils/logger'
 import * as PathUtils from '@/utils/path-utilities'
+
+import { languageTracker } from './trackers/language-tracker'
 
 /** Request pathname with any query/fragment removed, normalized for path comparisons. */
 function normalizedRequestPath(requestUrl: string): string {
@@ -31,19 +34,23 @@ interface ClosableResponse {
   statusCode: number
 }
 
-function handleLanguageRequest(lang: string, response: ClosableResponse) {
-  loadLanguage(lang)
-    .then(language => {
-      const jsonData = transform(language)
-      response.setHeader('Content-Type', 'application/json')
-      response.end(JSON.stringify(jsonData, undefined, 2))
-      return jsonData
-    })
-    .catch((error: unknown) => {
-      Logger.error(error)
-      response.statusCode = 500
-      response.end('Internal Server Error')
-    })
+async function handleLanguageRequest(
+  language: FoundryVTTManifest['languages'][number],
+  response: ClosableResponse,
+) {
+  try {
+    const file = await PathUtils.getPublicDirectoryFile(language.path)
+    const body = file
+      ? await readFile(file)
+      : JSON.stringify(transform(await loadLanguage(language.lang)), undefined, 2)
+    if (file) languageTracker.addFile(language.lang, file)
+    response.setHeader('Content-Type', 'application/json')
+    response.end(body)
+  } catch (error) {
+    Logger.error(error)
+    response.statusCode = 500
+    response.end('Internal Server Error')
+  }
 }
 
 export default function httpMiddlewareHook(server: ViteDevServer): void {
@@ -71,6 +78,6 @@ export default function httpMiddlewareHook(server: ViteDevServer): void {
       return
     }
 
-    handleLanguageRequest(languages[0].lang, response)
+    void handleLanguageRequest(languages[0], response)
   })
 }

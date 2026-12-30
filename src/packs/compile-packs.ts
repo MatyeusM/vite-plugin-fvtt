@@ -28,8 +28,20 @@ export async function compileManifestPacks(): Promise<void> {
       const entries = await glob(['**/*.yaml', '**/*.yml'], { cwd: chosenSource, absolute: true })
       const hasYaml = entries.length > 0
 
-      await compilePack(chosenSource, destination, { yaml: hasYaml, recursive: true })
+      try {
+        await compilePack(chosenSource, destination, { yaml: hasYaml, recursive: true })
+      } catch (error) {
+        // Foundry holds its loaded LevelDB packs open during live watch builds.
+        if (!PathUtils.isWatchBuild() || !isPackLocked(error)) throw error
+        Logger.warn(`Skipping locked pack ${pack.path}. Stop Foundry and rebuild to update it.`)
+        return
+      }
       Logger.info(`Compiled pack ${pack.path} (${hasYaml ? 'YAML' : 'JSON'}) from ${chosenSource}`)
     }),
   )
+}
+
+function isPackLocked(error: unknown): boolean {
+  const cause = error instanceof Error ? error.cause : undefined
+  return cause instanceof Error && 'code' in cause && cause.code === 'LEVEL_LOCKED'
 }

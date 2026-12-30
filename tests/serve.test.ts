@@ -39,6 +39,12 @@ function getBaseUrl(isSystem: boolean): string {
 
 function registerLanguageServingTests(baseUrl: string) {
   describe('Language File Serving and Merging', () => {
+    it('serves complete public files verbatim, including dotted keys', async () => {
+      const body = '{"a.b": "literal"}'
+      await fs.writeFile(`${TEMPORARY_TEST_DIRECTORY}/public/i18n/en.json`, body)
+      expect((await fetchFromDevelopmentServer(`${baseUrl}/i18n/en.json`)).text).toBe(body)
+    })
+
     it('Should serve the reference language (en) correctly', async () => {
       const enUrl = `${baseUrl}/i18n/en.json`
       const response = await fetchFromDevelopmentServer(enUrl)

@@ -151,29 +151,34 @@ export function startDevServer(systemDir: string): Promise<ChildProcess> {
 }
 
 /** `vite build --watch` rebuilds `dist/`, which Foundry (booted with --hotReload) picks up itself. */
-export function startWatch(systemDir: string): Promise<ChildProcess> {
+export function startWatch(
+  systemDir: string,
+  onFailure: (error: Error) => void,
+): Promise<ChildProcess> {
   const child = spawn('npx', ['vite', 'build', '--watch'], { cwd: systemDir, detached: true })
   const ready = new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('watch build did not report ready')), 180_000)
     const onData = (chunk: Buffer): void => {
       const text = String(chunk)
       process.stderr.write(text)
-      if (/built in/iu.test(text)) {
+      if (/build failed|error:|\[error\]/iu.test(text)) {
+        clearTimeout(timer)
+        const error = new Error(`Watch build failed:\n${text}`)
+        onFailure(error)
+        reject(error)
+      } else if (/built in/iu.test(text)) {
         clearTimeout(timer)
         resolve()
-      } else if (/Database failed to open|LOCK:/u.test(text)) {
-        // Pack LevelDB lock failures are tolerated as ready: Foundry holds the locks while
-        // serving dist, so watch rebuilds can fail at pack compilation after emitting
-        // everything else — downstream assertions check the emitted outputs themselves.
-        clearTimeout(timer)
-        resolve()
-      } else if (/error|failed/iu.test(text)) {
-        clearTimeout(timer)
-        reject(new Error(`watch build failed to start:\n${text}`))
       }
     }
     child.stdout?.on('data', onData)
     child.stderr?.on('data', onData)
   })
-  return ready.then(() => child)
+  return ready.then(
+    () => child,
+    (error: unknown) => {
+      if (child.exitCode === null && child.signalCode === null) kill(child)
+      throw error
+    },
+  )
 }

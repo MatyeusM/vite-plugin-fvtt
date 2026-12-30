@@ -2,16 +2,28 @@
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-30
+
 ### Fixed
 
-- Updated `socket.io`'s transitive `engine.io` and `ws` dependencies to patched releases
-  (`engine.io` 6.6.13, `ws` 8.23.2, closing GHSA-c8pq-854x-25q2, GHSA-v775-f652-7rv6, and
-  GHSA-37g9-w4hg-h9qr). `engine.io` is also declared as a direct dependency so existing installs
-  with pre-patch lockfiles resolve the patched release (and its patched `ws`) when updating the
-  plugin. The proxy's upstream connection to Foundry also no longer uses `socket.io-client` (whose
-  `engine.io-client` still pins the vulnerable `ws`, and a published package cannot override
-  transitives for its consumers): it now uses a small Engine.IO client over `ws`
-  (`src/server/upstream-socket.ts`), so installs of the plugin pull no vulnerable `ws` at all.
+- Watch builds now skip locked compendium packs with a warning so other assets can rebuild while
+  Foundry is running. Regular builds still fail on locked packs.
+- The socket proxy now forwards every acknowledgement argument in both directions. Requests queued
+  while Foundry is unavailable keep their callbacks through connection retries. Late replies from a
+  previous connection are ignored.
+- The official Socket.IO client detects missed heartbeats and reconnects to Foundry. The proxy
+  buffers up to 256 events while disconnected. If another event arrives while the queue is full, the
+  proxy closes the browser connection so the browser can reconnect.
+- Language partials that share a nested namespace now retain sibling translations, including when
+  one file uses dotted keys and another uses nested objects.
+- The development server now serves complete public language files verbatim, preserving literal
+  dotted keys just as production builds do.
+- Manifests with multiple `esmodules` entries now produce an ES module at the first listed path by
+  default.
+- Updated the Socket.IO server and client dependency paths to use `engine.io` 6.6.13,
+  `engine.io-client` 6.6.9 and `ws` 8.23.2 in the project lockfile (GHSA-c8pq-854x-25q2,
+  GHSA-v775-f652-7rv6 and GHSA-37g9-w4hg-h9qr). If your lockfile retains older nested copies, update
+  those dependencies as well.
 - Plugin state is now replaced safely when a new dev server or build starts in the same process
   (Vite restart included): the manifest is re-read on every config resolution instead of serving the
   first server's copy forever, derived paths are recomputed for the new resolved config,
@@ -246,7 +258,8 @@
 
 - Initial Release
 
-[unreleased]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.3.3...HEAD
+[unreleased]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/MatyeusM/vite-plugin-fvtt/compare/v0.3.0...v0.3.1

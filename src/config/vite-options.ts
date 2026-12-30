@@ -86,7 +86,7 @@ function resolveAssetFileName(assetInfo: PreRenderedAsset, cssFileName: string):
 
 export default function createPartialViteConfig(config: UserConfig): UserConfig {
   const base = config.base ?? `/${context.manifest?.manifestType}s/${context.manifest?.id}/`
-  const isUseEsModules = context.manifest?.esmodules.length === 1
+  const isUseEsModules = Boolean(context.manifest?.esmodules.length)
   const formats: LibraryFormats[] = isUseEsModules ? ['es'] : ['umd']
   const isVite8OrAbove = getViteMajorVersion() >= 8
 

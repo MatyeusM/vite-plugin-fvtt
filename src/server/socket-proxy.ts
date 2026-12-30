@@ -1,4 +1,5 @@
 import { Server as SocketServer, type Socket as ServerSocket } from 'socket.io'
+import { io as ClientIO, type Socket as ClientSocket } from 'socket.io-client'
 import { HttpServer, ViteDevServer } from 'vite'
 
 import { context, ENVOptions } from '@/context'
@@ -7,37 +8,45 @@ import * as FsUtilities from '@/utils/fs-utilities'
 import * as Logger from '@/utils/logger'
 import * as PathUtilities from '@/utils/path-utilities'
 
-import { UpstreamSocket } from './upstream-socket'
-
 type Acknowledge = (...response: unknown[]) => void
 
-function createUpstream(upstreamUrl: string, socket: ServerSocket): UpstreamSocket {
+function createUpstream(upstreamUrl: string, socket: ServerSocket): ClientSocket {
   // Foundry VTT 14.366+ authenticates via the session cookie instead of the query param.
   const headers: Record<string, string> = {}
   for (const [name, value] of Object.entries(socket.handshake.headers)) {
     if (typeof value === 'string') headers[name] = value
   }
 
-  const upstream = new UpstreamSocket(upstreamUrl, { query: socket.handshake.query, headers })
+  const query = { ...socket.handshake.query }
+  for (const key of ['EIO', 'transport', 'sid']) delete query[key]
+  const upstream = ClientIO(upstreamUrl, {
+    transports: ['websocket'],
+    upgrade: false,
+    forceNew: true,
+    query,
+    extraHeaders: headers,
+  })
 
   let warnedAboutUnreachable = false
-  upstream.onConnectError(error => {
+  upstream.on('connect_error', error => {
+    // Namespace rejection disables automatic reconnect. Start a fresh browser session.
+    if (!upstream.active) socket.conn.close()
     if (warnedAboutUnreachable) return
     warnedAboutUnreachable = true
     Logger.warn(`Cannot reach Foundry VTT at ${upstreamUrl} — is it running? (${error.message})`)
   })
-  upstream.onConnect(() => {
+  upstream.on('connect', () => {
     warnedAboutUnreachable = false
   })
   return upstream
 }
 
 async function tryServeLocalTemplate(
-  requestPath: string,
+  requestPath: unknown,
   acknowledge?: Acknowledge,
 ): Promise<boolean> {
   // Only Handlebars templates are intercepted; any other path forwards upstream untouched.
-  if (!requestPath.endsWith('.hbs')) return false
+  if (typeof requestPath !== 'string' || !requestPath.endsWith('.hbs')) return false
 
   const localPath = await PathUtilities.foundryVTTUrlToLocal(requestPath)
   if (!localPath) return false
@@ -53,46 +62,49 @@ async function tryServeLocalTemplate(
   }
 }
 
+export function bindProxy(upstreamUrl: string, socket: ServerSocket): ClientSocket {
+  const upstream = createUpstream(upstreamUrl, socket)
+  let generation = 0
+  let closed = false
+  socket.onAny(async (event, ...parameters) => {
+    const last = parameters.at(-1)
+    const maybeAck = typeof last === 'function' ? last : undefined
+    if (event === 'template' && (await tryServeLocalTemplate(parameters[0], maybeAck))) return
+    if (closed) return
+    if (upstream.sendBuffer.length >= 256) {
+      Logger.warn('Foundry event queue full. Closing the browser connection so it can reconnect.')
+      socket.conn.close()
+      return
+    }
+    upstream.emit(event, ...parameters)
+  })
+
+  upstream.onAny((event, ...parameters) => {
+    // Foundry may reuse an acknowledgement ID after reconnecting.
+    const last = parameters.at(-1)
+    if (typeof last === 'function') {
+      const current = generation
+      parameters[parameters.length - 1] = (...response: unknown[]) => {
+        if (upstream.connected && generation === current) last(...response)
+      }
+    }
+    socket.emit(event, ...parameters)
+  })
+  upstream.on('disconnect', reason => {
+    generation++
+    if (reason === 'io server disconnect') socket.conn.close()
+  })
+  socket.on('disconnect', () => {
+    closed = true
+    upstream.close()
+  })
+  return upstream
+}
+
 export default function socketProxy(server: ViteDevServer): void {
   const environment = context.env as ENVOptions
   const ioProxy = new SocketServer(server.httpServer as HttpServer, { path: '/socket.io' })
-
   ioProxy.on('connection', socket => {
-    const upstreamUrl = `http://${environment.foundryUrl}:${environment.foundryPort}`
-    const upstream = createUpstream(upstreamUrl, socket)
-
-    // Browser >>> Foundry [intercept templating calls]
-    socket.onAny(async (event, ...parameters) => {
-      const maybeAck = typeof parameters.at(-1) === 'function' ? parameters.pop() : undefined
-
-      if (event === 'template' && (await tryServeLocalTemplate(parameters[0], maybeAck))) return
-
-      // An ack callback with no timeout lives on the sender until the other side acks. Broadcast
-      // events are never acked, so always passing one piles callbacks up over a long dev session
-      // (and hands handlers an argument they never sent).
-      if (maybeAck) {
-        const acknowledge = maybeAck as Acknowledge
-        upstream.emit(event, ...parameters, (response: unknown) => acknowledge(response))
-      } else {
-        upstream.emit(event, ...parameters)
-      }
-    })
-
-    // Foundry >>> Browser [just forward]
-    upstream.onAny((event, ...parameters) => {
-      const lastArgument = parameters.at(-1)
-      const maybeAck = typeof lastArgument === 'function' ? parameters.pop() : undefined
-      if (maybeAck) {
-        const acknowledge = maybeAck as Acknowledge
-        socket.emit(event, ...parameters, (response: unknown) => acknowledge(response))
-      } else {
-        socket.emit(event, ...parameters)
-      }
-    })
-
-    // Clean up the upstream connection to avoid potential leak
-    socket.on('disconnect', () => {
-      upstream.close()
-    })
+    bindProxy(`http://${environment.foundryUrl}:${environment.foundryPort}`, socket)
   })
 }

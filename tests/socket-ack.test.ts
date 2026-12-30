@@ -31,7 +31,8 @@ const testContext = {
 async function startFakeUpstream(): Promise<void> {
   const http = createHttpServer()
   const upstream = new FakeFoundry(http)
-  await new Promise<void>(resolve => {
+  await new Promise<void>((resolve, reject) => {
+    http.once('error', reject)
     http.listen(UPSTREAM_PORT, () => resolve())
   })
   upstream.on('connection', socket => {
@@ -49,14 +50,13 @@ async function createProxyServer(): Promise<void> {
 }
 
 /** Recursive rather than a loop, to satisfy `no-await-in-loop`. */
-async function waitFor(condition: () => boolean): Promise<void> {
-  const deadline = Date.now() + 30_000
+async function waitFor(condition: () => boolean, deadline = Date.now() + 30_000): Promise<void> {
   if (condition()) return
   if (Date.now() > deadline) throw new Error('Timed out waiting for condition')
   await new Promise<void>(resolve => {
     setTimeout(() => resolve(), 50)
   })
-  return waitFor(condition)
+  return waitFor(condition, deadline)
 }
 
 async function connectBrowser(): Promise<void> {
@@ -119,28 +119,31 @@ describe('socket proxy with ack', () => {
   it('delivers a browser-requested ack from Foundry', { timeout: 60_000 }, async () => {
     testContext.upstreamSocket?.on(
       'roll',
-      (payload: unknown, acknowledge: (value: unknown) => void) => {
-        acknowledge({ success: true, payload })
+      (payload: unknown, acknowledge: (...values: unknown[]) => void) => {
+        acknowledge({ success: true, payload }, 2)
       },
     )
     const response = await new Promise<unknown>(resolve => {
-      testContext.browser?.emit('roll', { dice: '1d20' }, (value: unknown) => {
-        resolve(value)
+      testContext.browser?.emit('roll', { dice: '1d20' }, (...values: unknown[]) => {
+        resolve(values)
       })
     })
-    expect(response).toEqual({ success: true, payload: { dice: '1d20' } })
+    expect(response).toEqual([{ success: true, payload: { dice: '1d20' } }, 2])
   })
 
   it('delivers a Foundry-requested ack from the browser', { timeout: 60_000 }, async () => {
-    testContext.browser?.on('query', (payload: unknown, acknowledge: (value: unknown) => void) => {
-      acknowledge({ echo: payload })
-    })
+    testContext.browser?.on(
+      'query',
+      (payload: unknown, acknowledge: (...values: unknown[]) => void) => {
+        acknowledge({ echo: payload }, 3)
+      },
+    )
     const response = await new Promise<unknown>(resolve => {
-      testContext.upstreamSocket?.emit('query', { ping: 1 }, (value: unknown) => {
-        resolve(value)
+      testContext.upstreamSocket?.emit('query', { ping: 1 }, (...values: unknown[]) => {
+        resolve(values)
       })
     })
-    expect(response).toEqual({ echo: { ping: 1 } })
+    expect(response).toEqual([{ echo: { ping: 1 } }, 3])
   })
 })
 

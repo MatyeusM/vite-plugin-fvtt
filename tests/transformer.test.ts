@@ -23,3 +23,10 @@ describe('expandDotNotationKeys', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
   })
 })
+
+it('merges nested partials and dotted siblings under a shared namespace', () => {
+  const target = {}
+  expandDotNotationKeys(target, { 'Sheet.Tab.a': 1 })
+  expandDotNotationKeys(target, { Sheet: { Tab: { b: 2 } } })
+  expect(target).toEqual({ Sheet: { Tab: { a: 1, b: 2 } } })
+})

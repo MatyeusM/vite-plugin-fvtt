@@ -146,7 +146,9 @@ first, then the project root, and compiled into the output directory. A manifest
 matching source directory is skipped with a warning. Disable with
 `foundryVTT({ buildPacks: false })`.
 
-**Note:** Packs are currently not watched for changes.
+Pack sources do not trigger rebuilds. During `--watch`, the plugin warns and skips a pack if Foundry
+holds its LevelDB lock. Stop Foundry and run a regular build to refresh those packs. Regular builds
+fail on locked packs.
 
 ### Minification
 
@@ -187,7 +189,10 @@ my-module/
 
 ## 🛠️ Local Foundry Test Instances (maintainers)
 
-`local/` (tracked by this repo) holds version-specific Foundry installs with separate data dirs:
+Automated compatibility tests cover Foundry v13 and v14. The v12 launcher is for manual experiments
+only. Foundry v12 is outside the support scope.
+
+The local installs use separate data directories under `local/`:
 
 ```
 local/foundry-v12/ + local/data-v12/ (port 30012, node 20)
@@ -214,7 +219,7 @@ sheet, assert hbs HMR, then overwrite one locale key with `hmr` and roll the fil
 then covers watch mode against the same instance: `vite build --watch` must keep `dist/` contents, a
 rebuilt language file must land in `dist/`, and a rebuilt template must reach the open sheet through
 Foundry's own hot reload. Each suite checks its preconditions first and skips naming what is
-missing, so the same command works locally and in CI:
+missing. CI and publishing run only `pnpm run test --project unit`. Foundry runs locally:
 
 - `local/foundry-v<n>`, `local/v<n>-system/dist`, `local/data-v<n>/Config/license.json`, and `mise`
   must all be present.

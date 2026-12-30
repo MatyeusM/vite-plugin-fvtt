@@ -35,6 +35,7 @@ export class WatchPhase {
   /** A file Vite never emits, so its survival proves watch rebuilds do not empty `dist/`. */
   readonly #sentinelPath: string
   readonly #distLanguagePath: string
+  failure: Error | undefined = undefined
   #child: ChildProcess | undefined
 
   constructor(
@@ -52,7 +53,9 @@ export class WatchPhase {
    */
   async start(): Promise<void> {
     await fs.writeFile(this.#sentinelPath, 'watch-keep')
-    this.#child = await startWatch(this.systemDir)
+    this.#child = await startWatch(this.systemDir, error => {
+      this.failure ??= error
+    })
   }
 
   async stop(): Promise<void> {

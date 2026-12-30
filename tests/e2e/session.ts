@@ -108,6 +108,7 @@ export class FoundrySession {
     await this.#browser?.close()
     kill(this.#devServer)
     if (!this.#borrowed) await stopFoundry(this.#foundry, this.spec.id)
+    if (this.watch.failure) throw this.watch.failure
   }
 
   /**

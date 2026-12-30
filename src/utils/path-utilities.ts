@@ -126,8 +126,7 @@ export function localToFoundryVTTUrl(p: string): string {
 
 export function forcedEntryFileName(): string {
   const manifest = context.manifest
-  const isUseEsModules = manifest?.esmodules.length === 1
-  return (isUseEsModules ? manifest?.esmodules[0] : manifest?.scripts?.[0]) ?? 'scripts/bundle.js'
+  return manifest?.esmodules[0] ?? manifest?.scripts?.[0] ?? 'scripts/bundle.js'
 }
 
 export function forcedCssFileName(): string {

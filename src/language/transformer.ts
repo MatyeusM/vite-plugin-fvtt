@@ -13,6 +13,10 @@ export function flattenKeys(object: object, prefix = ''): Record<string, string>
   return result
 }
 
+function isBranch(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export function expandDotNotationKeys(
   target: Record<string, unknown>,
   source: object,
@@ -33,12 +37,17 @@ export function expandDotNotationKeys(
     const lastKey = parts.pop() as string
 
     for (const part of parts) {
-      if (!Object.hasOwn(current, part)) {
+      if (!Object.hasOwn(current, part) || !isBranch(current[part])) {
         current[part] = {}
       }
       current = current[part] as Record<string, unknown>
     }
 
+    const existing = Object.hasOwn(current, lastKey) ? current[lastKey] : undefined
+    if (isBranch(existing) && isBranch(value)) {
+      expandDotNotationKeys(existing, value, depth + 1)
+      continue
+    }
     if (Object.hasOwn(current, lastKey)) {
       Logger.warn(`Overwriting key "${lastKey}" during transformation.`)
     }
