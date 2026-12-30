@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The plugin now requires Vite 8 (`^8.0.0`). Vite 7 projects can stay on `vite-plugin-fvtt@0.3.4`
+  until they upgrade.
+
 ## [0.3.4] - 2026-12-30
 
 ### Fixed

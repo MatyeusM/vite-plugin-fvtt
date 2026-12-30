@@ -1,5 +1,5 @@
 import { type PreRenderedAsset } from 'rolldown'
-import { LibraryFormats, UserConfig, version, mergeConfig } from 'vite'
+import { LibraryFormats, UserConfig } from 'vite'
 
 import { context, type OverwriteKind } from '@/context'
 import * as Logger from '@/utils/logger'
@@ -15,34 +15,6 @@ export function normalizeOverwrite(
   }
   return new Set(list)
 }
-
-function getViteMajorVersion() {
-  try {
-    return Number(version.split('.', 1)[0])
-  } catch {
-    // fallback to newest
-    return 8
-  }
-}
-
-const oxcMinifyOptions: Partial<UserConfig> = {
-  build: {
-    minify: 'oxc',
-    rollupOptions: { output: { minify: { compress: true, mangle: false } } },
-  },
-}
-
-const defaultEsbuildOptions = {
-  minifyIdentifiers: false,
-  minifySyntax: true,
-  minifyWhitespace: true,
-  keepNames: true,
-}
-
-const esbuildMinifyOptions = (config: UserConfig): Partial<UserConfig> => ({
-  build: { minify: 'esbuild' },
-  esbuild: (config.esbuild ?? defaultEsbuildOptions) as UserConfig['esbuild'],
-})
 
 function resolveOutputFiles(isUseEsModules: boolean) {
   const fileName = forcedEntryFileName()
@@ -88,7 +60,6 @@ export default function createPartialViteConfig(config: UserConfig): UserConfig 
   const base = config.base ?? `/${context.manifest?.manifestType}s/${context.manifest?.id}/`
   const isUseEsModules = Boolean(context.manifest?.esmodules.length)
   const formats: LibraryFormats[] = isUseEsModules ? ['es'] : ['umd']
-  const isVite8OrAbove = getViteMajorVersion() >= 8
 
   const { fileName, cssFileName } = resolveOutputFiles(isUseEsModules)
   const entry = getLibraryEntry(config)
@@ -97,32 +68,31 @@ export default function createPartialViteConfig(config: UserConfig): UserConfig 
   const foundryUrl = context.env?.foundryUrl ?? 'localhost'
   const isWatch = process.argv.includes('--watch') || Boolean(config.build?.watch)
 
-  return mergeConfig(
-    {
-      base,
-      build: {
-        emptyOutDir: config.build?.emptyOutDir ?? !isWatch,
-        // cssFileName should not be a path, so we use 'bundle' as default here, but we overwrite it in assets.
-        lib: { entry, formats, name: context.manifest?.id ?? 'bundle', cssFileName: 'bundle' },
-        rollupOptions: {
-          output: {
-            entryFileNames: context.overwrite?.has('js') ? '[name]-[hash].js' : fileName,
-            assetFileNames: (assetInfo: PreRenderedAsset) =>
-              resolveAssetFileName(assetInfo, cssFileName),
-          },
+  return {
+    base,
+    build: {
+      minify: 'oxc',
+      emptyOutDir: config.build?.emptyOutDir ?? !isWatch,
+      // cssFileName should not be a path, so we use 'bundle' as default here, but we overwrite it in assets.
+      lib: { entry, formats, name: context.manifest?.id ?? 'bundle', cssFileName: 'bundle' },
+      rollupOptions: {
+        output: {
+          minify: { compress: true, mangle: false },
+          entryFileNames: context.overwrite?.has('js') ? '[name]-[hash].js' : fileName,
+          assetFileNames: (assetInfo: PreRenderedAsset) =>
+            resolveAssetFileName(assetInfo, cssFileName),
         },
-      },
-      define: {
-        __FVTT_PLUGIN__: {
-          id: context.manifest?.id,
-          isSystem: context.manifest?.manifestType === 'system',
-        },
-      },
-      server: {
-        port: foundryPort + 1,
-        proxy: { [`^(?!${base})`]: `http://${foundryUrl}:${foundryPort}` },
       },
     },
-    isVite8OrAbove ? oxcMinifyOptions : esbuildMinifyOptions(config),
-  )
+    define: {
+      __FVTT_PLUGIN__: {
+        id: context.manifest?.id,
+        isSystem: context.manifest?.manifestType === 'system',
+      },
+    },
+    server: {
+      port: foundryPort + 1,
+      proxy: { [`^(?!${base})`]: `http://${foundryUrl}:${foundryPort}` },
+    },
+  }
 }

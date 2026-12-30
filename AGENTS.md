@@ -29,8 +29,7 @@
   `engine.io-client` (~6.6.9) alongside Socket.IO. Both accept patched `ws` versions. Published
   overrides do not apply to consumers, and existing lockfiles may retain older nested copies. Verify
   both Socket.IO dependency paths when updating.
-- Peer range is `vite ^7.0.0 || ^8.0.0`; minification is version-dependent (oxc on 8+, esbuild
-  fallback) in `src/config/vite-options.ts`.
+- Peer range is `vite ^8.0.0`. Minification uses oxc in `src/config/vite-options.ts`.
 
 ## Architecture (`src/`, alias `@` → `src/`)
 
@@ -60,11 +59,10 @@
   Dev-server fetch helper hardcodes port `30001` (mirrors `foundryPort + 1`).
 - Additions come test-first: write a failing test comprehensively covering the new behavior, then
   implement. (This applies to additions, not to changes of existing behavior.)
-- `pnpm run test` must stay green; CI runs the test suite on Node 22/24/26 plus a Vite 7 peer-range
-  leg (Node 22, `vite@^7`), with static checks on Node 26, a `build` job verifying the `dist`
-  entries, and an `audit` job running `pnpm audit`. The publish workflow re-runs
-  lint/fmt/typecheck/test/audit and verifies tag, `package.json` version, and first CHANGELOG
-  section agree before publishing.
+- `pnpm run test` must stay green; CI runs the unit project on Node 22/24/26, with static checks on
+  Node 26, a `build` job verifying the `dist` entries, and an `audit` job running `pnpm audit`. The
+  publish workflow re-runs lint/fmt/typecheck/test/audit and verifies tag, `package.json` version,
+  and first CHANGELOG section agree before publishing.
 
 ## Local Foundry instances (`local/`, tracked by this repo)
 

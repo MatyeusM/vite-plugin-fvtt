@@ -56,7 +56,7 @@ export default defineConfig({
 ### Requirements
 
 - Node.js `>=22.0.0`
-- Vite `^7.0.0 || ^8.0.0`
+- Vite `^8.0.0`
 - A manifest file (`module.json` or `system.json`) in the project **root** or `public/` directory,
   declaring exactly one of `esmodules` or `scripts` (plus optional `styles`, `languages`, `packs`).
 
@@ -152,8 +152,7 @@ fail on locked packs.
 
 ### Minification
 
-On Vite 8+ the plugin minifies with `oxc`; on older Vite versions it falls back to `esbuild`
-(identifiers and names preserved).
+The plugin uses Vite 8’s `oxc` minifier with identifier mangling disabled.
 
 ### **Example Project Structure**
 
