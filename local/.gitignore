@@ -9,6 +9,7 @@
 #   * node_modules, dist
 
 foundry-v*/
+/data-v12/
 */node_modules/
 */dist/
 

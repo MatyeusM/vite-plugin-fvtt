@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The README now walks through development with an installed manifest and empty JavaScript and CSS
+  files, and explains when to use a symlink for watch builds.
 - The plugin now requires Vite 8 (`^8.0.0`). Vite 7 projects can stay on `vite-plugin-fvtt@0.3.4`
   until they upgrade.
 

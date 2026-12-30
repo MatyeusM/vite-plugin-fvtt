@@ -10,227 +10,219 @@
 
 </div>
 
-A [Vite](https://vitejs.dev/) plugin to **streamline and automate** the development of Foundry VTT
-modules and systems.
+Develop Foundry VTT modules and systems with [Vite](https://vite.dev/). Edit stylesheets, Handlebars
+templates and translations while your world is open. The dev server serves your project files and
+forwards the rest of the requests to Foundry.
 
-It handles manifest resolution, asset copying, language file composition, and template handling with
-**minimal setup**, letting you focus on your code.
+**You can start developing without a build or a symlink.** Foundry needs to recognize the package.
+Vite supplies the working code and styles when you connect through its port.
 
-The plugin's core goal is to enable a robust HMR workflow via Vite's development server, freeing you
-from Foundry VTT's native HMR and build watch commands.
+[Getting started](#getting-started) · [Development modes](#development-modes) ·
+[Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Changelog](CHANGELOG.md)
 
-[**Changelog**](CHANGELOG.md)
+## Getting started
 
-## **🚀 Getting Started**
+Use Vite 8 and Node.js 22.12 or newer. The plugin is tested with Foundry v13 and v14.
 
-### **Step 1. Setup a Foundry VTT Project**
+### 1. Set up your project
 
-Create a standard
-[Foundry VTT module or system](https://foundryvtt.com/article/module-development/). Place your
-`module.json` or `system.json` manifest in either your **project root** or your **public/**
-directory.
+From your module or system project directory, install Vite and the plugin.
 
-### **Step 2. Add the Plugin to your Vite Config**
+```sh
+pnpm add -D vite@^8 vite-plugin-fvtt
+```
 
-Install the plugin with `pnpm add -D vite-plugin-fvtt` (or `npm i -D vite-plugin-fvtt`).
+This example uses a module named `my-module`. For a system, use your existing `system.json` and
+substitute `Data/systems/<id>/` for `Data/modules/my-module/` throughout.
 
-Add the plugin to your vite.config.js. The **build.lib.entry** field is required; most of the other
-settings are inferred by the plugin from your Foundry VTT manifest.
+Create `module.json` in the project root. The paths in this manifest are the files Foundry will
+request. They can differ from your source filenames.
+
+```json
+{
+  "id": "my-module",
+  "title": "My Module",
+  "version": "1.0.0",
+  "compatibility": { "minimum": "13", "verified": "14" },
+  "esmodules": ["scripts/main.js"],
+  "styles": ["styles/main.css"]
+}
+```
+
+Create `vite.config.js`. Set `build.lib.entry` to a single source file.
 
 ```js
-// vite.config.js
 import { defineConfig } from 'vite'
 import foundryVTT from 'vite-plugin-fvtt'
 
 export default defineConfig({
   plugins: [foundryVTT()],
-  build: {
-    // ⚠️ Required: The entry point for your module/system.
-    // This file should import your main CSS/SCSS/LESS file.
-    lib: { entry: './src/main.js' },
-    sourcemap: true,
-  },
+  build: { lib: { entry: './src/main.js' }, sourcemap: true },
 })
 ```
 
-### Requirements
+Import the stylesheet in `src/main.js` so Vite can update it when you save.
 
-- Node.js `>=22.0.0`
-- Vite `^8.0.0`
-- A manifest file (`module.json` or `system.json`) in the project **root** or `public/` directory,
-  declaring exactly one of `esmodules` or `scripts` (plus optional `styles`, `languages`, `packs`).
+```js
+import './style.css'
 
-## **⚙️ Features**
+Hooks.once('ready', () => console.log('My Module is ready'))
+```
 
-### **1. Configuration (Optional)**
+For a quick visual check, put this rule in `src/style.css`.
 
-The plugin needs to know where your Foundry VTT instance is running to proxy and serve assets
-correctly. If you want to change anything from the defaults `http://localhost:30000`, create a
-`.env.foundryvtt.local` file in your project (any `.env.foundryvtt*` file is loaded and merged).
+```css
+#sidebar {
+  outline: 2px solid teal;
+}
+```
+
+### 2. Register the package with Foundry
+
+In Foundry’s **user data directory**, create `Data/modules/my-module/`. Copy your manifest there and
+create two **empty files** at the paths it declares. Leave your actual source files in your project.
+
+| File under `Data/modules/my-module/` | Contents                       |
+| ------------------------------------ | ------------------------------ |
+| `module.json`                        | A copy of the project manifest |
+| `scripts/main.js`                    | Empty JavaScript file          |
+| `styles/main.css`                    | Empty CSS file                 |
+
+If the package is already installed, you can use its existing files. **Do not empty them.** Make
+sure its ID and entry paths match your project. If you change the manifest later, update the
+installed copy too and restart Foundry so it reads the changes.
+
+### 3. Start developing
+
+1. Start Foundry normally and launch a world. No `--hotReload` flag is required.
+2. Run `pnpm exec vite` in your project.
+3. Open [http://localhost:30001](http://localhost:30001), join the world and enable **My Module** in
+   **Manage Modules**. For a system, launch a world that uses it.
+4. Check the browser console for `My Module is ready`. Change `teal` in `src/style.css` and save.
+   The sidebar outline should update without a page reload.
+
+At the default Foundry address, `http://localhost:30000`, the browser receives the installed files.
+With the placeholder setup those files are empty. **Use port 30001 for development.**
+
+## Development modes
+
+| Command                        | What it does                                               | Where to connect by default         |
+| ------------------------------ | ---------------------------------------------------------- | ----------------------------------- |
+| `pnpm exec vite`               | Serves source files with Vite HMR. Leaves `dist/` alone.   | `localhost:30001`                   |
+| `pnpm exec vite build --watch` | Rebuilds into `dist/` and keeps existing files by default. | `localhost:30000`                   |
+| `pnpm exec vite build`         | Creates a distributable package in `dist/`.                | Install the build in Foundry first. |
+
+**Optional symlink setup.** If you want Foundry to serve the built package directly, build once and
+link the package directory under `Data/modules/` or `Data/systems/` to your project’s `dist/`. Use
+this setup in place of the placeholder directory. You can also copy the build into Foundry each time
+you want to test it.
+
+For native hot reload during watch builds, Foundry must see the updated output. Start the watch
+build before launching the world and start Foundry with `--hotReload`. Foundry reads the manifest’s
+watch settings when the world launches.
+
+## Configuration
+
+### Foundry host and port
+
+The defaults work for a local Foundry instance. To change them, create `.env.foundryvtt.local` in
+your project root.
 
 ```ini
 FOUNDRY_URL=localhost
 FOUNDRY_PORT=30000
 ```
 
-`FOUNDRY_URL` takes a hostname only (no port — a port in the URL fails fast and points at
-`FOUNDRY_PORT`); surrounding single or double quotes are stripped.
+Use a hostname or IP address for `FOUNDRY_URL`. Put the port in `FOUNDRY_PORT`. The plugin merges
+files matching `.env.foundryvtt*` and sets Vite’s port to `FOUNDRY_PORT + 1`. Requests outside
+`/modules/<id>/` or `/systems/<id>/` go to Foundry.
 
-The Vite dev server runs on `FOUNDRY_PORT + 1` and proxies everything outside your module/system
-base path to Foundry, so open your browser at the dev-server port manually.
+### Manifest location
 
-Pass `overwrite` to let Vite name competing outputs instead of forcing every file onto the
-manifest-declared name. A lone output keeps its manifest name; only when several are emitted do they
-take Vite names, and the manifest is rewritten to match:
+| Location                   | Build behavior                                                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Project root (recommended) | A regular build removes `flags.hotReload`. A watch build preserves existing hot reload settings or adds them for detected template and language directories. |
+| `public/`                  | Vite copies the manifest unchanged. You manage hot reload settings yourself.                                                                                 |
+
+The examples assume Vite’s default `public/` directory. If you set `publicDir`, use that directory
+instead. The plugin derives the source directory from the first folder of `build.lib.entry`. Both
+`./src/main.js` and `./src/module/main.ts` use `src/`.
+
+### JavaScript and styles
+
+Declare exactly one nonempty list, `esmodules` for ES modules or `scripts` for a classic script
+(UMD). The plugin builds one source entry. By default, the first JavaScript path and first `styles`
+path name the outputs. Additional manifest entries do not create extra Vite entry points. Supply any
+additional static files under `public/`.
+
+Import CSS, SCSS or Less from your JavaScript entry. The dev server returns an empty stylesheet for
+the manifest’s main CSS request so Vite can manage the imported styles. Builds use the `oxc`
+minifier with identifier mangling disabled.
+
+If code splitting produces multiple outputs, use `overwrite` with a **project-root manifest**.
 
 ```js
-foundryVTT({ overwrite: ['css', 'js'] }) // or a single 'css' | 'js'
+foundryVTT({ overwrite: ['css', 'js'] })
 ```
 
-- `css`: competing stylesheets take Vite names and `styles` lists the entry's css. Css pulled in by
-  dynamically imported chunks loads itself, so it is emitted but not listed.
-- `js`: competing chunks take Vite names and `esmodules`/`scripts` lists the entry chunk.
-  Dynamically imported chunks load themselves, so they are emitted but not listed.
-- The manifest must live in the project **root** (a `public/` manifest is copied verbatim and fails
-  the build when `overwrite` is set).
+Pass `'css'`, `'js'` or both. A single output keeps its manifest name. For multiple outputs, Vite
+chooses filenames and the plugin rewrites the selected manifest lists. Dynamically imported chunks
+and their styles load on demand and stay out of those lists.
 
-### **2. Manifest & Asset Resolution**
+## Templates and translations
 
-The plugin automatically detects your manifest file (`module.json` or `system.json`) in the project
-**root** or `public/` folder. A root manifest is emitted into the build with dev-only adjustments: a
-plain `vite build` removes `flags.hotReload` when present, while `vite build --watch` adds it when
-the author set none — watching the detected template and language directories, so a `--hotReload`
-Foundry follows the rebuilt files. A `public/` manifest is copied verbatim and never adjusted.
+### Handlebars templates
 
-This plugin shapes the output depending on your manifest; it tries to automatically discover the
-relevant files in the `root`, `source`, and `public` folders to build the output files. The `public`
-folder is defined by the Vite config file. The plugin determines the `source` directory based on
-your `lib.entry` path. For example, if your `lib.entry` is './mysource/package/main.js', the
-`mysource/` directory is considered your source directory.
+For a request to `modules/my-module/templates/sheet.hbs`, the dev server looks for
+`templates/sheet.hbs` under `public/`, then the source directory, then the project root. It forwards
+missing templates and non-`.hbs` requests to Foundry.
 
-💡 Your entry file should always import your main stylesheet; the manifest dictates how everything
-is named and output.
+Put templates in `public/templates/` to get both live updates in development and automatic copying
+to `dist/templates/` during builds. The same copying rule applies to static assets such as images.
 
-### **3. ESModules, Scripts & Styles**
+### Language files
 
-`esmodules` and `scripts` declared in your manifest are automatically created from your `lib.entry`.
-Since Vite compiles the module, the plugin expects the `esmodules` or `scripts` entry in your
-manifest to only point to a single JavaScript file.
+For example, add this entry to your manifest’s `languages` array.
 
-Stylesheets (CSS/SCSS/LESS) should be imported in your entry file; the plugin ensures they are
-outputted as the correct file.
+```json
+{ "lang": "en", "name": "English", "path": "lang/en.json" }
+```
 
-### **4. Template Handling**
+- **Complete file.** If `public/lang/en.json` exists, it takes precedence and is served and copied
+  unchanged. Dotted keys stay literal.
+- **Partials.** Otherwise the plugin merges JSON files recursively under `src/lang/en/` into
+  `lang/en.json`. For example, `{"Sheet.Title": "Inventory"}` becomes
+  `{"Sheet": {"Title": "Inventory"}}`.
 
-Templates get working HMR on the development server; they are resolved as described in
-[2. Manifest & Asset Resolution](#2-manifest--asset-resolution). The development server intercepts
-websocket traffic and serves local templates instead of Foundry VTT's, when present. Folder
-structure inside your project is mirrored, apart from the `system`/`module` specific prefix.
+For partials, use the manifest path’s parent directory followed by the language code. If the
+directory already ends in that code, use it directly. For example, `locale/en/strings.json` reads
+from `src/locale/en/`.
 
-### **5. Language File Merging**
+## Compendium packs
 
-Supports both complete and partial translation workflows, following the `path` of each entry in your
-manifest's `languages` array:
-
-- **Complete files:** place a complete JSON file at the manifest-declared path inside your public
-  directory and the plugin copies it as-is.
-- **Partial files:** otherwise, place multiple JSONs inside `<source>/<dir>/<lang>/` (e.g. for a
-  manifest path of `lang/en.json` with a `src` source directory: `src/lang/en/*.json`) and the
-  plugin merges them into one file at build. Dot-notation keys are expanded into nested objects.
-
-### **6. Packs**
-
-Packs declared in your manifest are compiled with `@foundryvtt/foundryvtt-cli` during build and
-`--watch` (YAML sources detected automatically). Sources are looked up in your source directory
-first, then the project root, and compiled into the output directory. A manifest pack entry with no
-matching source directory is skipped with a warning. Disable with
+Builds compile manifest packs with `@foundryvtt/foundryvtt-cli`. For `packs/items`, the plugin looks
+in `src/packs/items/` first and then `packs/items/` at the project root. It detects YAML sources
+automatically and warns if neither directory exists. To disable compilation, use
 `foundryVTT({ buildPacks: false })`.
 
-Pack sources do not trigger rebuilds. During `--watch`, the plugin warns and skips a pack if Foundry
-holds its LevelDB lock. Stop Foundry and run a regular build to refresh those packs. Regular builds
-fail on locked packs.
+Pack edits alone do not trigger a watch rebuild. If Foundry holds a pack’s LevelDB lock, watch
+builds skip that pack with a warning and continue rebuilding other assets. Stop Foundry and run a
+regular build to refresh locked packs. Regular builds fail on locked packs.
 
-### Minification
+## Troubleshooting
 
-The plugin uses Vite 8’s `oxc` minifier with identifier mangling disabled.
+| Symptom                                                       | What to check                                                                                                         |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Foundry cannot find the package                               | Check the installed manifest, folder name and package ID. Restart Foundry after installing it.                        |
+| The module is enabled but no code runs                        | Open the Vite port and check that the installed manifest requests the same entry path as the project manifest.        |
+| Styles do not update                                          | Verify that your entry imports the stylesheet. An empty response for the manifest CSS URL is expected in development. |
+| A template works in development but is missing from the build | Move the template into `public/` at the path Foundry requests, without the package prefix.                            |
 
-### **Example Project Structure**
+## Contributing
 
-```
-// With a manifest declaring "languages": [{ "lang": "en", "path": "lang/en.json" }]:
-my-module/
-├─ src/
-│  ├─ main.js         # The primary module entry file (required by Vite).
-│  ├─ style.css       # Your project's main stylesheet, imported by main.js.
-│  └─ lang/en/        # Directory for partial, merged translation files.
-│     ├─ spells.json
-│     ├─ abilities.json
-│     └─ general.json
-├─ public/            # For static assets (templates, images)
-│  ├─ module.json     # Your module's manifest file (or system.json).
-│  └─ templates/      # HTML template files for your module.
-├─ vite.config.js     # Your Vite configuration file.
-```
+See the [contributor guide](https://github.com/MatyeusM/vite-plugin-fvtt/blob/main/CONTRIBUTING.md)
+for development commands, local Foundry setup and end-to-end tests.
 
----
-
-## 🛠️ Development
-
-| Script               | Purpose                     |
-| -------------------- | --------------------------- |
-| `pnpm run build`     | Build the plugin (`tsdown`) |
-| `pnpm run test`      | Run the Vitest suite        |
-| `pnpm run lint`      | Lint (`oxlint`)             |
-| `pnpm run fmt`       | Format (`oxfmt`)            |
-| `pnpm run typecheck` | Typecheck (`tsc`)           |
-
----
-
-## 🛠️ Local Foundry Test Instances (maintainers)
-
-Automated compatibility tests cover Foundry v13 and v14. The v12 launcher is for manual experiments
-only. Foundry v12 is outside the support scope.
-
-The local installs use separate data directories under `local/`:
-
-```
-local/foundry-v12/ + local/data-v12/ (port 30012, node 20)
-local/foundry-v13/ + local/data-v13/ (port 30013, node 22)
-local/foundry-v14/ + local/data-v14/ (port 30014, node 24)
-```
-
-The v13/v14 data dirs symlink their system (`data-v*/Data/systems/shadowrun5e`) to the compiled
-output in `local/v13-system/dist` and `local/v14-system/dist`. Build the system before starting
-Foundry or running e2e tests, e.g. `npm run build` in `local/v13-system` (they are standalone npm
-projects). Without `dist`, the e2e precheck skips with `missing local/v13-system/dist`.
-
-Start one manually via `mise run -C local start-v12|start-v13|start-v14`. The v13/v14 tasks boot
-their test world (`testv13` / `testv14`) directly.
-
-> ⚠️ Single Foundry license key: run only **one** instance at a time. Never run v12/v13/v14
-> concurrently.
-
-### End-to-end tests
-
-`pnpm run test` includes end-to-end suites (`tests/e2e/foundry-v13.test.ts`, `foundry-v14.test.ts`)
-that drive a real instance (booted with `--hotReload`) through the dev server: log in, render a
-sheet, assert hbs HMR, then overwrite one locale key with `hmr` and roll the file back. The same run
-then covers watch mode against the same instance: `vite build --watch` must keep `dist/` contents, a
-rebuilt language file must land in `dist/`, and a rebuilt template must reach the open sheet through
-Foundry's own hot reload. Each suite checks its preconditions first and skips naming what is
-missing. CI and publishing run only `pnpm run test --project unit`. Foundry runs locally:
-
-- `local/foundry-v<n>`, `local/v<n>-system/dist`, `local/data-v<n>/Config/license.json`, and `mise`
-  must all be present.
-- When eligible, the suite starts its own instance (`mise run start-v<n>`) and stops it in teardown.
-  An already-running instance is borrowed instead, and then left running.
-- Force one version with `FVTT_E2E_VERSION=v13` (or `v14`); the other skips. Only one version runs
-  at a time (single license key).
-
-The harness restores the frozen world seed before booting and after stopping its own instance, so no
-manual step is needed. `mise run -C local reset-data` (with Foundry stopped) remains the manual
-escape hatch covering every version.
-
-## 📄 License
+## License
 
 [MIT](LICENSE)
